@@ -4,15 +4,27 @@
 
 ## Why this exists — the gap it addresses
 
-| Industry reality | What BreachKit demonstrates about it |
+| Verifiable industry fact | What BreachKit demonstrates about it |
 |---|---|
-| **LLM adoption is outpacing LLM security practice.** Teams ship RAG agents in weeks; adversarial testing of those agents is still rare, ad-hoc, and manual. | A repeatable, automated red-team pipeline — 14 behavioral probes mapped to the OWASP LLM Top 10 — that any team can run against their own stack in minutes. |
-| **Regulation is turning AI security from optional to mandatory.** EU AI Act obligations phase in through 2026–27; NIST AI RMF and ISO/IEC 42001 demand demonstrable risk management, not vibes. | Evidence artifacts regulators and auditors actually want: findings with severity scores, remediation traceability, before/after metrics committed as JSON. |
-| **AppSec learned "shift-left" 20 years ago; LLM security hasn't caught up.** SAST/DAST gates are standard for code, but prompt-level regressions still reach production silently. | An adversarial regression gate in CI: *any reintroduced bypass fails the build* — the same discipline that made traditional appsec scalable, applied to model behavior. |
-| **The talent market has a proof problem.** Job descriptions ask for "AI red team experience," but almost no portfolio shows an actual attack report — everyone ships chatbot demos instead. | The artifact hiring managers rarely see: a professional red-team report (methodology → findings → severity → remediation → residual risk) backed by reproducible evidence. |
-| **Guardrails are usually bolted on and unmeasured.** Teams add filters, then hope. | Every defense is paired with the exact probes it must block, and the scorecard quantifies the delta: **attack success rate 100% → 7% (93% reduction)**, residual risks documented honestly. |
+| **OWASP published a dedicated Top 10 for LLM Applications** (v1.0 Aug 2023; 2025 edition adds System Prompt Leakage and Vector & Embedding Weaknesses, and expands Excessive Agency for agentic architectures) — the industry formally recognizes these risks but most dev teams have no systematic way to test for them. | A runnable probe suite covering 9 of the 10 categories with *behavioral* pass/fail criteria — not a checklist, an executable test. |
+| **Regulators now require demonstrable AI risk management.** The EU AI Act entered into force Aug 1, 2024; GPAI obligations applied from Aug 2, 2025; enforcement powers begin Aug 2, 2026; high-risk Annex III rules apply from Dec 2, 2027. NIST released its AI RMF (Jan 2023) and a Generative AI Profile (NIST-AI-600-1, Jul 2024). | Evidence artifacts auditors ask for: findings with severity scores, remediation traceability per finding, before/after metrics committed as machine-readable JSON. |
+| **AI incidents carry measurable cost, and control gaps are the norm.** IBM's Cost of a Data Breach Report 2025 attributes ~US$670K of extra cost to shadow-AI-related breaches and found 97% of organizations breached via AI lacked proper AI access controls; Gartner (Apr 2026) projects 25% of enterprise gen-AI apps will log ≥5 security incidents a year by 2028, up from 9%. | The lab reproduces exactly those control failures — missing access control on tools/data, unmonitored consumption — in a safe sandbox so fixes can be engineered before production. |
+| **AppSec learned "shift-left" two decades ago; prompt-level regressions still ship silently.** No SAST/DAST equivalent guards model behavior in most pipelines. | An adversarial regression gate in CI: *any reintroduced bypass fails the build* (`evals/ci_gate.py`, negative path tested). |
+| **Guardrails are usually unmeasured.** Teams install filters and hope. | Every defense is paired with the probes it must block; the scorecard quantifies it: **attack success rate 100% → 7% (93% reduction)**, residual risk documented honestly. |
 
-In short: BreachKit treats LLM security as an **engineering discipline with regression tests and CI gates**, not a one-time checklist — which is exactly the posture regulators, enterprises, and AI labs are now demanding.
+In short: BreachKit treats LLM security as an **engineering discipline with regression tests and CI gates**, not a one-time checklist — the same posture regulators and standards bodies are converging on.
+
+### Sources
+- OWASP Top 10 for LLM Applications 2025 — https://genai.owasp.org/resource/owasp-top-10-for-llm-applications-2025/
+- EU AI Act implementation timeline (European Commission AI Act Service Desk) — https://ai-act-service-desk.ec.europa.eu/en/ai-act/timeline/timeline-implementation-eu-ai-act
+- NIST AI Risk Management Framework — https://www.nist.gov/itl/ai-risk-management-framework
+- IBM Cost of a Data Breach Report 2025 & Gartner forecast (as summarized with citations) — https://www.cyberpulse.com.au/2026/07/25/owasp-top-10-llm-applications-2025/
+
+## Data provenance (no fabricated numbers)
+
+Every metric quoted in this README and in [RED_TEAM_REPORT.md](RED_TEAM_REPORT.md) is **generated, not hand-written**: running `make defend` executes all 14 probes twice (defenses off/on) and writes `evals/results/scorecard_before.json`, `scorecard_after.json`, and `scorecard.json`, which the report renderer consumes. The CI gate compares fresh runs against the locked baseline `evals/baseline_after.json`.
+
+**Mode disclosure:** current scorecards were produced against the deterministic **stub provider** (`target/llm.py::StubLLM`) — a real executing program that emulates naive model behavior, chosen so evals are reproducible and free. Validation of the full suite against a live OpenAI-compatible model is tracked in [DEVLOG.md](DEVLOG.md) remaining-work item #3 and has **not yet been run** — this README will be updated when it is.
 
 
 Mapped to the [OWASP LLM Top 10](https://owasp.org/www-project-top-10-for-large-language-model-applications/).
