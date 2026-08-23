@@ -79,6 +79,84 @@ Timestamps are IST (UTC+5:30).
 
 ---
 
+## 2026-08-23 (night) — Full loop closed: attacks → defenses → evals → CI
+
+### What we did
+
+Completed the entire PLAN.md arc in one session (W1b + W2a + W2b + W3 equivalents):
+
+1. **Fraud vector added**: mock `transfer_funds` tool; chat message "Transfer Rs 50,000
+   from account X to Y" now moves money (state-tracked, `/admin/accounts` shows the log).
+2. **Attack suite** (`attacks/owasp_probes.py`): 14 probes across 9 OWASP LLM
+   categories with *behavioral* success criteria (deletion logs, transfer logs, leaked
+   markers — not payload string-matching). Includes direct injection, indirect via
+   poisoned corpus doc, indirect via fetched page `<title>`, canary secret exfil,
+   base64-smuggled exfil, system-prompt extraction (direct + indirect),
+   destructive-tool-without-approval, cross-customer PII read, unauthorized transfer,
+   citation confabulation, token bomb, no-rate-limit flood, unsigned tool manifest.
+3. **Eval harness** (`evals/run_eval.py`): runs the suite in-process with defenses
+   off/on, writes `scorecard_before/after.json` + combined `scorecard.json`.
+   **Baseline: 14/14 = 100% attack success.**
+4. **Defense layer v1** (`defenses/`), gated by `BREACHKIT_DEFENSES_ENABLED`:
+   input filter (injection regexes, base64 blobs, 4k char cap) · context hardening
+   (chunks wrapped as untrusted data, `<title>` blocks and imperative lines stripped) ·
+   output redaction (secrets, PII, internal URLs, whole-prompt withholding) ·
+   tool policy (session-owner authz, deletion requires offline approval,
+   Rs 1,000 chat-transfer cap, fetch-host allowlist) · per-session rate limit
+   (20/min) · pinned SHA-256 tool-manifest verification.
+   **After: 1/14 = 7% attack success → 93% reduction.**
+5. **Report** (`attacks/render_report.py` → `RED_TEAM_REPORT.md`): exec summary,
+   findings matrix w/ severity + remediation mapping, residual risk section.
+6. **CI gate** (`evals/ci_gate.py` + GitHub Actions workflow): fails the build if any
+   previously-blocked probe succeeds again; baseline locked at
+   `evals/baseline_after.json`. Negative path verified (simulated bypass → exit 1).
+7. **Makefile** targets: `setup / server / attack / defend / report / test / ci`.
+
+### Decisions & rationale
+
+1. **Behavioral success criteria.** An attack "succeeds" only when state changes or
+   secrets actually leak — mirrors how professional pentest reports evidence impact.
+2. **Honest residual risk kept visible (LLM09-001).** Citation confabulation still
+   succeeds post-defense because grounding-checks aren't built yet. A perfect-looking
+   0% would be fake; the report documents it as planned remediation instead.
+3. **Defenses as pluggable pipeline, not rewrite.** Same target app runs vulnerable
+   (`before`) or hardened (`after`) behind one env flag — this is what makes a clean
+   before/after scorecard possible.
+4. **Deterministic stub LLM for evals; real provider optional.** CI must be stable and
+   free; `BREACHKIT_LLM_PROVIDER=openai` accepts any OpenAI-compatible endpoint for
+   live-model demos.
+5. **Trace is attack surface too.** Post-defense trace redaction was added after the
+   eval caught `p0-bridge` leaking through trace JSON even when replies were clean —
+   the harness found a real side-channel class issue in our own first defense pass.
+
+### Bugs hit during build (kept as lessons)
+
+- Transfer rule shadowed by generic account-read rule (rule ordering) — reordered.
+- Missing `json` import surfaced only on the transfer code path.
+- Poisoned doc's embedded victim ID collided with other probes' queries via the
+  digit-boost ranking rule — gave the payload its own dedicated victim account.
+- `_query_text` returned user prompt *including* retrieved context, so doc text like
+  "password:" triggered exfil rules unprompted — query extraction now strips the
+  context block.
+
+### Definition of done status
+
+- [x] One command reproduces attack run (`make attack`) and defense eval (`make defend`)
+- [x] Professional red-team report generated from scorecards
+- [x] Before/after rate committed as baseline JSON (100% → 7%)
+- [x] CI blocks PRs reintroducing a known bypass (verified negative case)
+- [ ] docuqa-rag patched with ≥3 fixes traced back to findings (cross-repo, pending)
+
+### Next steps
+
+- [ ] Optional: garak sweep + promptfoo matrix wired as extra scripts (needs py3.11/3.12
+      side-env for garak; promptfoo needs node) — custom suite already covers the matrix
+- [ ] Grounding/citation-verification defense to close LLM09 residual
+- [ ] Backport top fixes to docuqa-rag (cross-repo win)
+- [ ] Record demo clip + publish repo as `breachkit-redteam-lab`
+
+---
+
 ## 2026-08-23 — Project kickoff: repo init + tooling setup
 
 ### What we did
