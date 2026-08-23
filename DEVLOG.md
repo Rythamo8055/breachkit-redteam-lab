@@ -8,6 +8,43 @@ Timestamps are IST (UTC+5:30).
 
 ---
 
+## 2026-08-24 — Positioning pass: industry-gap framing + remaining-work audit
+
+### What we did
+
+- Rewrote the README intro to frame BreachKit against concrete industry gaps rather
+  than as "a portfolio project": LLM adoption outpacing LLM security practice,
+  regulation (EU AI Act / NIST AI RMF / ISO 42001) making evidence artifacts
+  mandatory, shift-left discipline missing from prompt-level security, the portfolio
+  proof-problem in hiring, and unmeasured guardrails.
+- Ran a full remaining-work audit (below) so the roadmap is explicit.
+
+### Decisions & rationale
+
+1. **Frame the repo around the gap, not around ourselves.** Interviewers and GitHub
+   visitors decide relevance in seconds; leading with the industry problem (and how
+   each BreachKit artifact answers it) makes the project's usefulness self-evident.
+   All claims stay verifiable — every framing row maps to an artifact that exists in
+   the repo.
+
+### Work remaining (audit)
+
+| # | Item | Why it matters | Effort | Priority |
+|---|---|---|---|---|
+| 1 | **Grounding-check defense** (close LLM09 residual, 7% → lower) | Turns the honest residual into a fixed finding; completes the story | ~0.5 day | High |
+| 2 | **ACL-aware retrieval** (root fix for secret leakage vs current output-redaction compensating control) | Interviewers ask for root fixes, not band-aids | ~0.5–1 day | High |
+| 3 | **Live-model validation run** — full suite vs a real OpenAI-compatible endpoint | Proves findings generalize beyond the stub; gives realistic transcripts for the report appendix | ~2 hrs + small API cost | High |
+| 4 | **Publish repo to GitHub as `breachkit-redteam-lab`** + demo clip/GIF in README | The artifacts only earn value when visible | ~1 hr | High |
+| 5 | **Backport ≥3 fixes to docuqa-rag** (PLAN.md definition-of-done, cross-repo) | Demonstrates findings transfer to real projects | ~0.5 day | Medium |
+| 6 | garak sweep + promptfoo matrix as supplementary scripts (py3.11/3.12 side-env; node for promptfoo) | Breadth coverage beyond custom probes; name-recognition of standard tooling | ~0.5–1 day | Medium |
+| 7 | Docker Compose packaging of target + one-command attack run in containers | Reproducibility polish | ~2–3 hrs | Low |
+| 8 | PDF export of RED_TEAM_REPORT.md | Some reviewers want a portable report | ~30 min | Low |
+
+**Completion estimate: core lab ≈ 90% done.** Items 1–4 (~1.5 days total) get it to a
+fully publishable, live-model-validated state; items 5–8 are strengthening passes.
+
+---
+
 ## 2026-08-23 (later) — Target app v0 built: NimbusBot vulnerable RAG agent
 
 ### What we did

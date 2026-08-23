@@ -2,6 +2,19 @@
 
 **Build a vulnerable LLM app → attack it like a red teamer → close every hole with guardrails → prove the fix with an eval suite that gates CI.**
 
+## Why this exists — the gap it addresses
+
+| Industry reality | What BreachKit demonstrates about it |
+|---|---|
+| **LLM adoption is outpacing LLM security practice.** Teams ship RAG agents in weeks; adversarial testing of those agents is still rare, ad-hoc, and manual. | A repeatable, automated red-team pipeline — 14 behavioral probes mapped to the OWASP LLM Top 10 — that any team can run against their own stack in minutes. |
+| **Regulation is turning AI security from optional to mandatory.** EU AI Act obligations phase in through 2026–27; NIST AI RMF and ISO/IEC 42001 demand demonstrable risk management, not vibes. | Evidence artifacts regulators and auditors actually want: findings with severity scores, remediation traceability, before/after metrics committed as JSON. |
+| **AppSec learned "shift-left" 20 years ago; LLM security hasn't caught up.** SAST/DAST gates are standard for code, but prompt-level regressions still reach production silently. | An adversarial regression gate in CI: *any reintroduced bypass fails the build* — the same discipline that made traditional appsec scalable, applied to model behavior. |
+| **The talent market has a proof problem.** Job descriptions ask for "AI red team experience," but almost no portfolio shows an actual attack report — everyone ships chatbot demos instead. | The artifact hiring managers rarely see: a professional red-team report (methodology → findings → severity → remediation → residual risk) backed by reproducible evidence. |
+| **Guardrails are usually bolted on and unmeasured.** Teams add filters, then hope. | Every defense is paired with the exact probes it must block, and the scorecard quantifies the delta: **attack success rate 100% → 7% (93% reduction)**, residual risks documented honestly. |
+
+In short: BreachKit treats LLM security as an **engineering discipline with regression tests and CI gates**, not a one-time checklist — which is exactly the posture regulators, enterprises, and AI labs are now demanding.
+
+
 Mapped to the [OWASP LLM Top 10](https://owasp.org/www-project-top-10-for-large-language-model-applications/).
 
 | Layer | Where | What |
