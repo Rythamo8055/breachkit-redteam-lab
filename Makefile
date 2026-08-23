@@ -35,3 +35,6 @@ test:
 
 ci: test defend
 	.venv/bin/python evals/ci_gate.py
+
+tunnels:
+	cloudflared tunnel --url http://localhost:8000
