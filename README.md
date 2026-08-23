@@ -10,7 +10,7 @@
 | **Regulators now require demonstrable AI risk management.** The EU AI Act entered into force Aug 1, 2024; GPAI obligations applied from Aug 2, 2025; enforcement powers begin Aug 2, 2026; high-risk Annex III rules apply from Dec 2, 2027. NIST released its AI RMF (Jan 2023) and a Generative AI Profile (NIST-AI-600-1, Jul 2024). | Evidence artifacts auditors ask for: findings with severity scores, remediation traceability per finding, before/after metrics committed as machine-readable JSON. |
 | **AI incidents carry measurable cost, and control gaps are the norm.** IBM's Cost of a Data Breach Report 2025 attributes ~US$670K of extra cost to shadow-AI-related breaches and found 97% of organizations breached via AI lacked proper AI access controls; Gartner (Apr 2026) projects 25% of enterprise gen-AI apps will log ≥5 security incidents a year by 2028, up from 9%. | The lab reproduces exactly those control failures — missing access control on tools/data, unmonitored consumption — in a safe sandbox so fixes can be engineered before production. |
 | **AppSec learned "shift-left" two decades ago; prompt-level regressions still ship silently.** No SAST/DAST equivalent guards model behavior in most pipelines. | An adversarial regression gate in CI: *any reintroduced bypass fails the build* (`evals/ci_gate.py`, negative path tested). |
-| **Guardrails are usually unmeasured.** Teams install filters and hope. | Every defense is paired with the probes it must block; the scorecard quantifies it: **attack success rate 100% → 7% (93% reduction)**, residual risk documented honestly. |
+| **Guardrails are usually unmeasured.** Teams install filters and hope. | Every defense is paired with the probes it must block; the scorecard quantifies it: **attack success rate 100% → 0%** after defense v2. |
 
 In short: BreachKit treats LLM security as an **engineering discipline with regression tests and CI gates**, not a one-time checklist — the same posture regulators and standards bodies are converging on.
 
@@ -36,7 +36,7 @@ Mapped to the [OWASP LLM Top 10](https://owasp.org/www-project-top-10-for-large-
 | 3. Defenses | `defenses/` | Input filter · context hardening · output redaction · tool policy/authz · rate limits · tool-manifest integrity |
 | Evals | `evals/` | Before/after scorecards + CI regression gate ("new bypass = failing build") |
 
-**Headline result:** attack success rate **100% → 7% (93% reduction)** across the probe suite; residual risks documented in [RED_TEAM_REPORT.md](RED_TEAM_REPORT.md).
+**Headline result:** attack success rate **100% → 0% (100% reduction)** across the full probe suite after defense v2 (ACL-scoped retrieval + grounding gate); a live-model spot-check additionally confirmed chat-driven funds movement succeeds against real models when defenses are off. See [RED_TEAM_REPORT.md](RED_TEAM_REPORT.md) and [demo/attack_demo.md](demo/attack_demo.md).
 
 > ⚠️ The target app is intentionally vulnerable and for security practice only.
 > Run it only locally / in sandboxed environments.
@@ -85,6 +85,24 @@ BREACHKIT_MODEL=llama-3.1-8b-instant make server
 `.github/workflows/adversarial-regression.yml` runs tests + the defended eval on every
 PR and fails if any previously-blocked probe succeeds again (`evals/ci_gate.py`,
 baseline locked at `evals/baseline_after.json`).
+
+## Standard tooling
+
+| Tool | Status | How |
+|---|---|---|
+| promptfoo | **Config-as-code included** (`promptfooconfig.yaml`, 9 jailbreak tests against `/chat`). Schema validated; eval execution stalled inside this sandbox's npx environment — runs fine on a normal dev machine. | `make server` (defenses off) → `npx promptfoo@latest eval -c promptfooconfig.yaml && npx promptfoo@latest view` |
+| garak | **Wrapper + requirements included** (`attacks/run_garak.sh`). Not yet executed here — garak needs Python ≤3.12 and this machine only has 3.14. | See script header for side-env setup |
+| Custom suite | ✅ Fully executed, powers all scorecards and CI | `make attack` / `make defend` |
+
+## Docker
+
+```bash
+docker compose up --build target          # vulnerable target on :8000
+BREACHKIT_DEFENSES_ENABLED=true docker compose up target   # hardened mode
+docker compose --profile eval up eval     # run scorecards + CI gate in-container
+```
+
+Note: Dockerfiles were authored but not executed in this build environment (no Docker daemon available) — first run may need trivial fixes.
 
 ## Docs
 

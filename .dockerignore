@@ -1,0 +1,10 @@
+.git
+.venv
+.env
+__pycache__
+*.pyc
+.pytest_cache
+.ruff_cache
+evals/results
+skills-lock.json
+promptfooconfig.yaml

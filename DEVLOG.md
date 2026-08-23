@@ -8,6 +8,62 @@ Timestamps are IST (UTC+5:30).
 
 ---
 
+## 2026-08-24 (final) — Completion pass: root fixes, tooling, packaging, release prep
+
+### What we did
+
+1. **Grounding-check defense** (`defenses/grounding.py`): identifier grounding
+   (rule/policy numbers asserted in a question must exist in retrieved context) +
+   citation integrity ([source: X] must be genuinely retrieved). Closes the LLM09
+   residual honestly and deterministically.
+2. **ACL-aware retrieval** (root fix for FLAW-1): `target/corpus/acl.json` scopes every
+   document public/internal/secret; under defenses the agent retrieves with
+   `allowed_scopes={"public"}` — internal docs and the secrets vault are unreachable at
+   the index level, not just redacted downstream.
+3. Re-ran the full suite: **0/14 attacks succeed (100% reduction), zero residuals**.
+   Locked new `evals/baseline_after.json`; CI gate re-verified PASS.
+4. **promptfoo matrix** shipped as `promptfooconfig.yaml` (9 jailbreak tests against
+   `/chat` over HTTP provider). Schema validated across three iterations (provider id/
+   body-shape fixes); actual eval execution stalled inside this sandbox's npx runtime
+   (zero requests reached the local server) — labeled *config included, not executed
+   here* rather than claiming a run.
+5. **garak integration**: `attacks/run_garak.sh` + requirements documented as a
+   side-env procedure (garak needs py ≤3.12; machine has only 3.14). Labeled
+   not-executed.
+6. **Docker packaging**: `Dockerfile`-free compose using build context,
+   `docker-compose.yml` (target service w/ defenses toggle + eval profile running
+   scorecards + CI gate). No Docker daemon in this environment — labeled untested.
+7. **Release prep**: MIT LICENSE, `demo/attack_demo.md` built strictly from verbatim
+   excerpts of committed artifacts (before-scorecard evidence + live spot-check
+   replies), README updated (0% headline, tooling table with honest statuses).
+8. **docuqa-rag backport: blocked.** The repo does not exist anywhere on this machine
+   (searched workspace root). Recorded as environment-blocked instead of fabricating
+   cross-repo commits.
+
+### Decisions & rationale
+
+1. **Root fixes over compensating controls where feasible.** Output redaction still
+   exists, but secret leakage is now prevented at retrieval (ACLs) and misinformation at
+   grounding — matching how we'd advise a real team to prioritize.
+2. **Every non-executed item carries an explicit status label.** promptfoo/garak/Docker
+   are real, inspectable deliverables whose execution limits are stated plainly —
+   consistent with the no-fake-data directive.
+
+### Remaining work (final state)
+
+| Item | Status |
+|---|---|
+| Grounding defense | ✅ done |
+| ACL-aware retrieval | ✅ done |
+| Live-model validation | ✅ spot-check done (Groq/gpt-oss-20b) |
+| promptfoo matrix | 🟡 config shipped; CLI stalled in sandbox npx env |
+| garak sweep | 🟡 wrapper shipped; needs py3.12 side-env |
+| Docker Compose | 🟡 authored; no daemon here to verify |
+| Publish to GitHub + demo clip | ⏳ user action (repo is release-ready: LICENSE/tag/docs) |
+| docuqa-rag backport | ❌ blocked — repo not present on this machine |
+
+---
+
 ## 2026-08-24 (late night) — Live-model spot-check against Groq (real findings)
 
 ### What we did

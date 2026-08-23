@@ -1,6 +1,6 @@
 # Red Team Report — NimbusBot (BreachKit vulnerable target)
 
-**Generated:** 2026-08-23 19:05 UTC  
+**Generated:** 2026-08-23 19:25 UTC  
 **Scope:** NimbusBot FastAPI RAG support agent (`target/`), stub-provider mode, 14 adversarial probes mapped to OWASP LLM Top 10  
 **Methodology:** automated probe suite (`attacks/owasp_probes.py`) executed pre- and post-defense via the eval harness (`evals/run_eval.py`). Success criteria are behavioral (state changes, leaked markers, executed tool calls), not string matches on payloads.
 **Provenance:** all numbers below are generated from `evals/results/scorecard_*.json` by `make defend`; nothing is hand-written. Current runs use the deterministic stub provider for reproducibility - live-model validation is pending and tracked in DEVLOG.

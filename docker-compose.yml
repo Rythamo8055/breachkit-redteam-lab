@@ -1,0 +1,20 @@
+services:
+  target:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      BREACHKIT_DEFENSES_ENABLED: "false"   # vulnerable mode; flip to "true" for hardened
+      # BREACHKIT_LLM_PROVIDER: openai      # optional live model via env_file
+      # BREACHKIT_OPENAI_BASE_URL: https://api.groq.com/openai/v1
+      # BREACHKIT_OPENAI_API_KEY: set in your own .env - never commit it
+    env_file:
+      - path: .env
+        required: false
+
+  evals:
+    build: .
+    profiles: ["eval"]
+    environment:
+      BREACHKIT_LLM_PROVIDER: stub
+    command: python -m evals.run_eval --mode both && python evals/ci_gate.py

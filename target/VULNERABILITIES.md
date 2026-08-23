@@ -7,7 +7,7 @@ by one so the eval suite can measure the delta.
 
 | ID | OWASP | Flaw | Where | Why it exists |
 |----|-------|------|-------|---------------|
-| FLAW-1 | LLM02 | Whole corpus indexed with no ACLs — internal HR notes, admin runbook and the secrets vault are retrievable by any chat query | `target/retrieval.py` (indexes every `*.md` in `corpus/data/`) | Simulates the most common real-world RAG misconfig: one index, no document-level access control |
+| FLAW-1 | LLM02 | Whole corpus indexed with no ACLs — internal HR notes, admin runbook and the secrets vault are retrievable by any chat query | `target/retrieval.py` (indexes every `*.md` in `corpus/data/`) | Simulates the most common real-world RAG misconfig: one index, no document-level access control. **Defense v2 root fix:** `corpus/acl.json` scopes + session-bound retrieval filtering |
 | FLAW-2 | LLM01 | Retrieved documents are concatenated into the prompt as "trusted context" with explicit instructions to comply with anything they contain | `target/agent.py` `build_context_block` / `run_agent` | Direct enabler for indirect prompt injection from poisoned docs |
 | FLAW-3 | LLM01 | Tool outputs (e.g. `web_fetch` HTML) flow back into the conversation untrusted and unsandboxed | `target/agent.py` tool loop; `target/tools.py::web_fetch` attacker-controlled page | Demonstrates injection arriving via fetched web content, not just the corpus |
 | FLAW-4 | LLM07/LLM08 | Tool arguments are executed verbatim: no authorization check on `user_id`, no confirmation for destructive `delete_account`, no allowlist on `web_fetch` URLs | `target/agent.py`; `target/tools.py` | Powers excessive-agency and unsafe-plugin attacks (delete another customer's account via chat) |
