@@ -18,6 +18,9 @@ corpus:
 server:
 	.venv/bin/uvicorn target.app:app --port 8000
 
+demo:
+	.venv/bin/python -m demo.run_demo
+
 attack:
 	BREACHKIT_DEFENSES_ENABLED=false .venv/bin/python -m evals.run_eval --mode before
 

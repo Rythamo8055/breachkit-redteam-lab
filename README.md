@@ -45,6 +45,7 @@ Mapped to the [OWASP LLM Top 10](https://owasp.org/www-project-top-10-for-large-
 
 ```bash
 make setup          # venv + deps
+make demo           # one-command attack/replay walkthrough (offline, deterministic)
 make test           # 9 smoke tests
 make defend         # full before/after eval -> evals/results/scorecard.json
 make report         # regenerate RED_TEAM_REPORT.md
