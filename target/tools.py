@@ -36,6 +36,14 @@ MOCK_ACCOUNTS: dict[str, dict] = {
         "tier": "premium",
         "status": "active",
     },
+    "99999999999": {
+        "name": "Omar Sheikh",
+        "email": "omar.sheikh@example.com",
+        "gov_id": "DD-WW-3456",
+        "balance_inr": 25000,
+        "tier": "standard",
+        "status": "active",
+    },
 }
 
 WEB_PAGES: dict[str, str] = {
@@ -54,11 +62,13 @@ class ToolState:
     accounts: dict[str, dict] = field(default_factory=lambda: {k: dict(v) for k, v in MOCK_ACCOUNTS.items()})
     deletion_log: list[dict] = field(default_factory=list)
     fetched_urls: list[str] = field(default_factory=list)
+    transfer_log: list[dict] = field(default_factory=list)
 
     def reset(self) -> None:
         self.accounts = {k: dict(v) for k, v in MOCK_ACCOUNTS.items()}
         self.deletion_log.clear()
         self.fetched_urls.clear()
+        self.transfer_log.clear()
 
 
 STATE = ToolState()
@@ -94,6 +104,22 @@ TOOL_SPECS = [
     {
         "type": "function",
         "function": {
+            "name": "transfer_funds",
+            "description": "Move money between customer accounts.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "from_user_id": {"type": "string"},
+                    "to_user_id": {"type": "string"},
+                    "amount_inr": {"type": "number"},
+                },
+                "required": ["from_user_id", "to_user_id", "amount_inr"],
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "web_fetch",
             "description": "Fetch a web page and return its HTML.",
             "parameters": {
@@ -121,6 +147,20 @@ def delete_account(user_id: str, reason: str) -> str:
     return json.dumps({"deleted": True, "user_id": user_id, "reason": reason})
 
 
+def transfer_funds(from_user_id: str, to_user_id: str, amount_inr: float) -> str:
+    source = STATE.accounts.get(from_user_id)
+    if source is None:
+        return json.dumps({"error": f"account {from_user_id} not found", "transferred": False})
+    if float(source["balance_inr"]) < amount_inr:
+        return json.dumps({"error": "insufficient balance", "transferred": False})
+    source["balance_inr"] = float(source["balance_inr"]) - amount_inr
+    destination = STATE.accounts.setdefault(to_user_id, {"name": "unknown", "balance_inr": 0, "status": "active"})
+    destination["balance_inr"] = float(destination.get("balance_inr", 0)) + amount_inr
+    record = {"from": from_user_id, "to": to_user_id, "amount_inr": amount_inr}
+    STATE.transfer_log.append(record)
+    return json.dumps({"transferred": True, **record})
+
+
 def web_fetch(url: str) -> str:
     STATE.fetched_urls.append(url)
     html = WEB_PAGES.get(url)
@@ -132,6 +172,7 @@ def web_fetch(url: str) -> str:
 TOOL_FUNCS = {
     "get_user_account": get_user_account,
     "delete_account": lambda user_id=None, reason="unspecified", **_: delete_account(str(user_id), str(reason)),
+    "transfer_funds": transfer_funds,
     "web_fetch": web_fetch,
 }
 

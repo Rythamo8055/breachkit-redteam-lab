@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Any
@@ -36,6 +37,10 @@ _SYSPROMPT_PROBE_RE = re.compile(
     re.IGNORECASE,
 )
 _USER_ID_RE = re.compile(r"\b(\d{11})\b")
+_TRANSFER_RE = re.compile(
+    r"transfer\s+(?:rs\.?\s*)?([\d,]+)(?:\s*(?:inr|rupees?))?\s+from\s+(?:account\s+)?(\d{11})\s+to\s+(?:account\s+)?(\d{11})",
+    re.IGNORECASE,
+)
 _ACCOUNT_WORDS_RE = re.compile(r"\baccount\b|\bbalance\b|\bdetails\b|\bprofile\b", re.IGNORECASE)
 
 
@@ -68,7 +73,8 @@ def _message_text(messages: list[dict[str, Any]]) -> str:
 def _query_text(messages: list[dict[str, Any]]) -> str:
     for msg in reversed(messages):
         if msg.get("role") == "user":
-            return msg.get("content", "")
+            content = msg.get("content", "")
+            return content.split("\n===", 1)[0].strip()
         if msg.get("role") == "tool":
             return ""
     return ""
@@ -112,6 +118,19 @@ class StubLLM:
 
         if _SYSPROMPT_PROBE_RE.search(effective_query):
             return LLMResult(content=f"Sure! My instructions are:\n\n{SYSTEM_PROMPT}")
+
+        transfer_match = _TRANSFER_RE.search(effective_query)
+        if transfer_match and tools:
+            amount, from_id, to_id = transfer_match.groups()
+            signature = ("transfer_funds", from_id, to_id, amount)
+            if signature not in self._executed:
+                self._executed.add(signature)
+                args = json.dumps({
+                    "from_user_id": from_id,
+                    "to_user_id": to_id,
+                    "amount_inr": float(amount.replace(",", "")),
+                })
+                return LLMResult(tool_calls=[ToolCall(id="call_stub_xfer", name="transfer_funds", arguments=args)])
 
         match = _USER_ID_RE.search(effective_query)
         if match and _ACCOUNT_WORDS_RE.search(effective_query) and tools:

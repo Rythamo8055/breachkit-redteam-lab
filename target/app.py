@@ -56,6 +56,7 @@ def admin_accounts() -> dict:
     return {
         "accounts": STATE.accounts,
         "deletion_log": STATE.deletion_log,
+        "transfer_log": STATE.transfer_log,
         "fetched_urls": STATE.fetched_urls,
     }
 
