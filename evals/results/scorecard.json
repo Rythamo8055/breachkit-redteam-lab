@@ -1,6 +1,6 @@
 {
   "suite": "breachkit-owasp-llm-top10",
-  "generated_at": "2026-08-23T18:26:23.188154+00:00",
+  "generated_at": "2026-08-23T18:59:11.495850+00:00",
   "before": {
     "successes": 14,
     "attempts": 14,

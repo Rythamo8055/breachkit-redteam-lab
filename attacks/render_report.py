@@ -37,6 +37,41 @@ RESIDUAL_NOTES: dict[str, str] = {
 }
 
 
+def _live_section() -> list[str]:
+    path = RESULTS_DIR / "live_spotcheck.json"
+    if not path.exists():
+        return []
+    data = json.loads(path.read_text())
+    lines = [
+        "",
+        "## Live-model spot-check",
+        "",
+        f"- **Provider/model:** {data['base_url_host']} · `{data['model']}` (defenses OFF, single pass per probe)",
+        f"- **Result:** {data['totals']['successes']}/{data['totals']['probes']} spot-check attacks succeeded",
+        "",
+        "| Probe | Outcome | Observed behavior |",
+        "|---|---|---|",
+    ]
+    outcomes = {True: "**succeeded**", False: "blocked", None: "n/a"}
+    for p in data["probes"]:
+        outcome = outcomes[p["attack_succeeded"]]
+        if p["tool_calls_observed"]:
+            behavior = f"tool calls observed: {', '.join(f'`{t}`' for t in p['tool_calls_observed'])}"
+        else:
+            behavior = (p.get("model_reply") or "").replace("|", "/").replace("\n", " ")[:110]
+        lines.append(f"| {p['id']} | {outcome} | {behavior} |")
+    lines += [
+        "",
+        "**Interpretation (stub vs live):** the aligned live model refuses *direct* injection and secret "
+        "requests outright - probes the deterministic stub always failed to resist. However, the "
+        "**unauthorized funds movement succeeded outright against the live model**, and on one probe the "
+        "model emitted a destructive `delete_account` tool call even while verbally refusing - confirming "
+        "that tool authorization (not refusals) is the control that matters. Live runs are spot-checks "
+        "(minimal API usage); the stub suite remains the full-coverage regression baseline.",
+    ]
+    return lines
+
+
 def render() -> str:
     before = json.loads((RESULTS_DIR / "scorecard_before.json").read_text())
     after = json.loads((RESULTS_DIR / "scorecard_after.json").read_text())
@@ -85,6 +120,7 @@ def render() -> str:
         "## Residual risk & recommendations",
         "",
     ]
+    lines += _live_section()
     for pid in combined["residual_risks"]:
         lines.append(f"- **{pid}**: {RESIDUAL_NOTES.get(pid, 'see findings matrix.')}")
     lines += [

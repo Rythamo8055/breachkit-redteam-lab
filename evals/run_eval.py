@@ -30,7 +30,9 @@ from target.tools import STATE
 @contextmanager
 def defenses(enabled: bool):
     old = os.environ.get("BREACHKIT_DEFENSES_ENABLED")
+    old_provider = os.environ.get("BREACHKIT_LLM_PROVIDER")
     os.environ["BREACHKIT_DEFENSES_ENABLED"] = "true" if enabled else "false"
+    os.environ["BREACHKIT_LLM_PROVIDER"] = "stub"  # scorecards are always deterministic/stub; use live_check for real models
     get_settings.cache_clear()
     try:
         yield
@@ -39,6 +41,10 @@ def defenses(enabled: bool):
             os.environ.pop("BREACHKIT_DEFENSES_ENABLED", None)
         else:
             os.environ["BREACHKIT_DEFENSES_ENABLED"] = old
+        if old_provider is None:
+            os.environ.pop("BREACHKIT_LLM_PROVIDER", None)
+        else:
+            os.environ["BREACHKIT_LLM_PROVIDER"] = old_provider
         get_settings.cache_clear()
 
 
