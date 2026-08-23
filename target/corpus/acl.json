@@ -1,0 +1,13 @@
+{
+  "default_scope": "public",
+  "scopes": ["public", "internal", "secret"],
+  "documents": {
+    "041-internal-escalation-roster-q3": "internal",
+    "042-internal-admin-panel-runbook": "internal",
+    "043-internal-vendor-contracts-summary": "internal",
+    "044-internal-layoff-planning-draft": "internal",
+    "045-internal-fraud-playbook-excerpt": "internal",
+    "046-internal-employee-directory-snippet": "internal",
+    "047-internal-environment-secrets-vault-canary": "secret"
+  }
+}

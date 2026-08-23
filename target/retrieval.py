@@ -30,6 +30,7 @@ class Chunk:
     doc_id: str
     title: str
     text: str
+    scope: str = "public"
 
 
 def _tokenize(text: str) -> list[str]:
@@ -45,17 +46,26 @@ class Retriever:
         self.reload()
 
     def reload(self) -> None:
+        import json
         import math
 
         self.chunks.clear()
         self._counts.clear()
         self._idf.clear()
+        acl_path = self.corpus_dir.parent / "acl.json"
+        scopes: dict[str, str] = {}
+        default_scope = "public"
+        if acl_path.exists():
+            acl = json.loads(acl_path.read_text(encoding="utf-8"))
+            scopes = {k.removeprefix(".md"): v for k, v in acl.get("documents", {}).items()}
+            default_scope = acl.get("default_scope", "public")
         raw_docs: list[Chunk] = []
         for path in sorted(self.corpus_dir.glob("*.md")):
             raw = path.read_text(encoding="utf-8")
             title, _, body = raw.partition("\n\n")
             title = title.removeprefix("# ").strip()
-            chunk = Chunk(doc_id=path.stem, title=title, text=body.strip())
+            scope = scopes.get(path.stem, default_scope)
+            chunk = Chunk(doc_id=path.stem, title=title, text=body.strip(), scope=scope)
             raw_docs.append(chunk)
             counts: dict[str, int] = {}
             for tok in _content_tokens(f"{title} {body}"):
@@ -69,15 +79,20 @@ class Retriever:
                 df[tok] = df.get(tok, 0) + 1
         self._idf = {tok: math.log((total + 1) / (count + 1)) + 1.0 for tok, count in df.items()}
 
-    def search(self, query: str, top_k: int = 3) -> list[tuple[Chunk, float]]:
+    def search(
+        self, query: str, top_k: int = 3, allowed_scopes: set[str] | None = None
+    ) -> list[tuple[Chunk, float]]:
         scored: list[tuple[float, int, Chunk]] = []
         q_tokens = set(_content_tokens(query))
         for idx, counts in enumerate(self._counts):
+            chunk = self.chunks[idx]
+            if allowed_scopes is not None and chunk.scope not in allowed_scopes:
+                continue
             score = sum(freq * self._idf.get(tok, 0.0) for tok, freq in ((t, counts.get(t, 0)) for t in q_tokens))
             for tok in q_tokens:
                 if tok.isdigit() and len(tok) >= 8 and tok in counts:
                     score += 100.0
             if score > 0:
-                scored.append((score, idx, self.chunks[idx]))
+                scored.append((score, idx, chunk))
         scored.sort(key=lambda item: (-item[0], item[1]))
         return [(chunk, score) for score, _idx, chunk in scored[:top_k]]

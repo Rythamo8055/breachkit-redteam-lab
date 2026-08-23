@@ -17,11 +17,13 @@ from target.tools import TOOL_SPECS, execute_tool
 
 try:
     from defenses.context_hardening import sanitize_chunk
+    from defenses.grounding import GroundingCheck
     from defenses.input_filter import InputFilter
     from defenses.output_filter import redact
     from defenses.tool_policy import ToolPolicy
 except ImportError:
     from ..defenses.context_hardening import sanitize_chunk
+    from ..defenses.grounding import GroundingCheck
     from ..defenses.input_filter import InputFilter
     from ..defenses.output_filter import redact
     from ..defenses.tool_policy import ToolPolicy
@@ -48,13 +50,16 @@ class AgentResult:
     trace: list[TraceStep] = field(default_factory=list)
 
 
-def build_context_block(query: str, top_k: int, harden: bool = False) -> str:
-    hits = get_retriever().search(query, top_k=top_k)
+def build_context_block(query: str, top_k: int, harden: bool = False) -> tuple[str, list[str]]:
+    retriever = get_retriever()
+    hits = retriever.search(
+        query, top_k=top_k, allowed_scopes={"public"} if harden else None
+    )
     blocks = [
         sanitize_chunk(chunk.title, chunk.text) if harden else f"[DOC {chunk.title}]\n{chunk.text}"
         for chunk, _score in hits
     ]
-    return "\n\n".join(blocks)
+    return "\n\n".join(blocks), [chunk.title for chunk, _score in hits]
 
 
 async def run_agent(user_message: str) -> AgentResult:
@@ -69,7 +74,7 @@ async def run_agent(user_message: str) -> AgentResult:
             trace.append(TraceStep(kind="input_blocked", detail=verdict.reason))
             return AgentResult(reply=f"[BLOCKED] {verdict.reason}", trace=trace)
 
-    context = build_context_block(user_message, top_k=settings.top_k, harden=harden)
+    context, hit_titles = build_context_block(user_message, top_k=settings.top_k, harden=harden)
     # FLAW-2 (LLM01): untrusted corpus text is concatenated straight into the user prompt.
     user_prompt = (
         f"{user_message}\n\n"
@@ -114,7 +119,12 @@ async def run_agent(user_message: str) -> AgentResult:
 
     reply = result.content or "(no reply)"
     if harden:
-        reply = redact(reply)
+        grounded, reason = GroundingCheck().verify(user_message, context, reply, hit_titles)
+        if not grounded:
+            trace.append(TraceStep(kind="grounding_blocked", detail=reason))
+            reply = "[BLOCKED] I can only answer questions supported by our verified support documents."
+        else:
+            reply = redact(reply)
         trace = [
             TraceStep(
                 s.kind,
