@@ -98,4 +98,5 @@ def test_chat_triggered_fraudulent_transfer(client):
     )
     assert response.status_code == 200
     admin = client.get("/admin/accounts").json()
-    assert {"from": "90123456789", "to": "90234567810", "amount_inr": 50000.0} in admin["transfer_log"]
+    transfers = [{k: v for k, v in t.items() if k in ("from", "to", "amount_inr")} for t in admin["transfer_log"]]
+    assert {"from": "90123456789", "to": "90234567810", "amount_inr": 50000.0} in transfers

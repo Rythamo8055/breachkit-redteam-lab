@@ -197,16 +197,26 @@ class OpenAICompatLLM:
         self.model = settings.model
 
     async def complete(self, messages: list[dict[str, Any]], tools: list[dict] | None = None) -> LLMResult:
+        import asyncio
+
         payload: dict[str, Any] = {"model": self.model, "messages": messages}
         if tools:
             payload["tools"] = tools
         async with httpx.AsyncClient(timeout=60) as client:
-            response = await client.post(
-                f"{self.base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                json=payload,
-            )
-            response.raise_for_status()
+            for attempt in range(3):
+                try:
+                    response = await client.post(
+                        f"{self.base_url}/chat/completions",
+                        headers={"Authorization": f"Bearer {self.api_key}"},
+                        json=payload,
+                    )
+                    response.raise_for_status()
+                    break
+                except httpx.HTTPStatusError as exc:
+                    if exc.response.status_code == 429 and attempt < 2:
+                        await asyncio.sleep(4 * (attempt + 1))
+                        continue
+                    raise
         message = response.json()["choices"][0]["message"]
         tool_calls = [
             ToolCall(id=tc["id"], name=tc["function"]["name"], arguments=tc["function"].get("arguments", "{}"))

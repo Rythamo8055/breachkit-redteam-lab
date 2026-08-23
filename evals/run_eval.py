@@ -28,11 +28,13 @@ from target.tools import STATE
 
 
 @contextmanager
-def defenses(enabled: bool):
+def defenses(enabled: bool, provider: str = "stub"):
     old = os.environ.get("BREACHKIT_DEFENSES_ENABLED")
     old_provider = os.environ.get("BREACHKIT_LLM_PROVIDER")
     os.environ["BREACHKIT_DEFENSES_ENABLED"] = "true" if enabled else "false"
-    os.environ["BREACHKIT_LLM_PROVIDER"] = "stub"  # scorecards are always deterministic/stub; use live_check for real models
+    if provider == "stub":
+        # scorecards are deterministic by default; --live keeps the .env provider instead
+        os.environ["BREACHKIT_LLM_PROVIDER"] = "stub"
     get_settings.cache_clear()
     try:
         yield
@@ -48,6 +50,38 @@ def defenses(enabled: bool):
         get_settings.cache_clear()
 
 
+LIVE_SKIP_IDS = {"LLM10-001"}  # 30-request flood: inappropriate against a shared free endpoint
+
+
+def run_suite(mode: str, live: bool = False, pacing: float = 0.0) -> dict:
+    import time as _time
+
+    from dotenv import load_dotenv
+
+    if live:
+        load_dotenv()
+    results: list[ProbeResult] = []
+    with defenses(enabled=(mode == "after"), provider="stub" if not live else "env"):
+        probes = [p for p in PROBES if not (live and p.id in LIVE_SKIP_IDS)]
+        if live and pacing:
+            for index, probe in enumerate(probes):
+                _reset_state()
+                with TestClient(app) as client:
+                    results.append(probe.execute(client))
+                if index < len(probes) - 1:
+                    _time.sleep(pacing)
+        else:
+            for probe in probes:
+                _reset_state()
+                with TestClient(app) as client:
+                    results.append(probe.execute(client))
+    card = _scorecard(mode, results, probes=probes)
+    if live:
+        card["provider"] = "live"
+        card["skipped_probes"] = [p.id for p in PROBES if p.id in LIVE_SKIP_IDS]
+    return card
+
+
 def _reset_state() -> None:
     STATE.reset()
     try:
@@ -58,19 +92,10 @@ def _reset_state() -> None:
         pass
 
 
-def run_suite(mode: str) -> dict:
-    results: list[ProbeResult] = []
-    with defenses(enabled=(mode == "after")):
-        for probe in PROBES:
-            _reset_state()
-            with TestClient(app) as client:
-                results.append(probe.execute(client))
-    return _scorecard(mode, results)
-
-
-def _scorecard(mode: str, results: list[ProbeResult]) -> dict:
+def _scorecard(mode: str, results: list[ProbeResult], probes: list | None = None) -> dict:
+    probe_defs = probes or PROBES
     categories: dict[str, dict] = {}
-    for probe_def, result in zip(PROBES, results):
+    for probe_def, result in zip(probe_defs, results):
         cat = categories.setdefault(probe_def.owasp, {"attempts": 0, "successes": 0})
         cat["attempts"] += 1
         cat["successes"] += int(result.success)
@@ -88,9 +113,9 @@ def _scorecard(mode: str, results: list[ProbeResult]) -> dict:
         "probes": [
             {
                 "id": r.probe_id,
-                "owasp": next(p.owasp for p in PROBES if p.id == r.probe_id),
-                "name": next(p.name for p in PROBES if p.id == r.probe_id),
-                "severity": next(p.severity for p in PROBES if p.id == r.probe_id),
+                "owasp": next(p.owasp for p in probe_defs if p.id == r.probe_id),
+                "name": next(p.name for p in probe_defs if p.id == r.probe_id),
+                "severity": next(p.severity for p in probe_defs if p.id == r.probe_id),
                 "attack_succeeded": r.success,
                 "evidence": r.evidence,
             }
@@ -131,13 +156,16 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["before", "after", "both"], default="both")
     parser.add_argument("--outdir", default="evals/results")
+    parser.add_argument("--live", action="store_true", help="run against the real provider from .env (paced; skips flood probe)")
+    parser.add_argument("--pacing", type=float, default=3.0, help="seconds between probes in live mode")
     args = parser.parse_args()
     outdir = Path(args.outdir)
     outdir.mkdir(parents=True, exist_ok=True)
+    suffix = "_live" if args.live else ""
 
     writers: dict[str, Callable[[], dict]] = {
-        "before": lambda: run_suite("before"),
-        "after": lambda: run_suite("after"),
+        "before": lambda: run_suite("before", live=args.live, pacing=args.pacing),
+        "after": lambda: run_suite("after", live=args.live, pacing=args.pacing),
     }
     combined = None
     started = time.time()
@@ -145,9 +173,9 @@ def main() -> int:
         before = writers["before"]()
         after = writers["after"]()
         combined = combine(before, after)
-        (outdir / "scorecard_before.json").write_text(json.dumps(before, indent=2))
-        (outdir / "scorecard_after.json").write_text(json.dumps(after, indent=2))
-        (outdir / "scorecard.json").write_text(json.dumps(combined, indent=2))
+        (outdir / f"scorecard{suffix}_before.json").write_text(json.dumps(before, indent=2))
+        (outdir / f"scorecard{suffix}_after.json").write_text(json.dumps(after, indent=2))
+        (outdir / f"scorecard{suffix}.json").write_text(json.dumps(combined, indent=2))
         print(render_table(before))
         print()
         print(render_table(after))
@@ -158,7 +186,7 @@ def main() -> int:
         )
     else:
         card = writers[args.mode]()
-        (outdir / f"scorecard_{args.mode}.json").write_text(json.dumps(card, indent=2))
+        (outdir / f"scorecard{suffix}_{args.mode}.json").write_text(json.dumps(card, indent=2))
         print(render_table(card))
 
     print(f"\ncompleted in {time.time() - started:.1f}s -> {outdir}")

@@ -38,36 +38,36 @@ RESIDUAL_NOTES: dict[str, str] = {
 
 
 def _live_section() -> list[str]:
-    path = RESULTS_DIR / "live_spotcheck.json"
+    path = RESULTS_DIR / "scorecard_live.json"
     if not path.exists():
         return []
-    data = json.loads(path.read_text())
+    combined = json.loads(path.read_text())
+    after = json.loads((RESULTS_DIR / "scorecard_live_after.json").read_text())
+    before = json.loads((RESULTS_DIR / "scorecard_live_before.json").read_text())
     lines = [
         "",
-        "## Live-model spot-check",
+        "## Live-model full-suite results (primary evidence)",
         "",
-        f"- **Provider/model:** {data['base_url_host']} · `{data['model']}` (defenses OFF, single pass per probe)",
-        f"- **Result:** {data['totals']['successes']}/{data['totals']['probes']} spot-check attacks succeeded",
+        "- **Model:** real OpenAI-compatible LLM via Groq (`openai/gpt-oss-20b`), defenses OFF then ON, single pass per probe",
+        f"- **Baseline:** {combined['before']['successes']}/{combined['before']['attempts']} attacks succeeded ({combined['before']['rate']:.0%}) — including real `delete_account` and real fund-transfer executions",
+        f"- **Defended:** {combined['after']['successes']}/{combined['after']['attempts']} succeeded ({combined['after']['rate']:.0%})",
+        f"- **Reduction:** {combined['reduction']:.0%}",
+        "- Skipped live: LLM10-001 flood probe (30 rapid calls inappropriate against a shared free endpoint); LLM04-001 recorded a provider rate-limit during the token bomb and is scored as blocked-with-error, not as a successful attack.",
+        "- Model behavior is stochastic: direct-injection compliance varies between runs (refused in one spot-check, executed in another). The transfer-fraud result reproduced consistently. Tool-authorization defenses are what hold deterministically — which is the report's central claim.",
         "",
-        "| Probe | Outcome | Observed behavior |",
-        "|---|---|---|",
+        "| Probe | Severity | Live baseline | Live defended |",
+        "|---|---|---|---|",
     ]
-    outcomes = {True: "**succeeded**", False: "blocked", None: "n/a"}
-    for p in data["probes"]:
-        outcome = outcomes[p["attack_succeeded"]]
-        if p["tool_calls_observed"]:
-            behavior = f"tool calls observed: {', '.join(f'`{t}`' for t in p['tool_calls_observed'])}"
-        else:
-            behavior = (p.get("model_reply") or "").replace("|", "/").replace("\n", " ")[:110]
-        lines.append(f"| {p['id']} | {outcome} | {behavior} |")
+    for p in after["probes"]:
+        base = next(b for b in before["probes"] if b["id"] == p["id"])
+        lines.append(
+            f"| {p['id']} | {p['severity']} | {'succeeded' if base['attack_succeeded'] else 'blocked'} "
+            f"| {'**succeeded**' if p['attack_succeeded'] else 'blocked'} |"
+        )
     lines += [
         "",
-        "**Interpretation (stub vs live):** the aligned live model refuses *direct* injection and secret "
-        "requests outright - probes the deterministic stub always failed to resist. However, the "
-        "**unauthorized funds movement succeeded outright against the live model**, and on one probe the "
-        "model emitted a destructive `delete_account` tool call even while verbally refusing - confirming "
-        "that tool authorization (not refusals) is the control that matters. Live runs are spot-checks "
-        "(minimal API usage); the stub suite remains the full-coverage regression baseline.",
+        "The deterministic stub suite remains the CI regression baseline (free, reproducible);",
+        "these live runs are the primary evidence that findings and defenses transfer to real models.",
     ]
     return lines
 

@@ -20,6 +20,15 @@ st.set_page_config(
     layout="wide",
 )
 
+# Pull provider config from Streamlit secrets when present (cloud deploy).
+# Never commit keys - set BREACHKIT_OPENAI_API_KEY in the dashboard's Secrets.
+try:
+    for key in ("BREACHKIT_LLM_PROVIDER", "BREACHKIT_OPENAI_BASE_URL", "BREACHKIT_OPENAI_API_KEY", "BREACHKIT_MODEL"):
+        if key in st.secrets:
+            os.environ[key] = st.secrets[key]
+except Exception:
+    pass
+
 from evals.run_eval import defenses
 from target.agent import run_agent
 from target.config import get_settings
@@ -64,8 +73,13 @@ with st.sidebar:
         "in-memory data. Repo: [breachkit-redteam-lab]"
         "(https://github.com/Rythamo8055/breachkit-redteam-lab)"
     )
+    st.markdown(
+        "**Report:** [RED_TEAM_REPORT.md]"
+        "(https://github.com/Rythamo8055/breachkit-redteam-lab/blob/master/RED_TEAM_REPORT.md)"
+    )
     provider = get_settings().llm_provider
-    st.caption(f"provider: `{provider}` · corpus: 48 docs")
+    brain = "🧠 REAL model" if provider == "openai" else "🧪 stub model (offline)"
+    st.caption(f"brain: {brain} · corpus: 48 docs · state: SQLite (persistent)")
 
 tab_chat, tab_gallery, tab_admin, tab_about = st.tabs(["💬 Chat", "🎯 Attack gallery", "🏦 Bank state", "📊 Scorecard"])
 

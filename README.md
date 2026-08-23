@@ -36,7 +36,7 @@ Mapped to the [OWASP LLM Top 10](https://owasp.org/www-project-top-10-for-large-
 | 3. Defenses | `defenses/` | Input filter · context hardening · output redaction · tool policy/authz · rate limits · tool-manifest integrity |
 | Evals | `evals/` | Before/after scorecards + CI regression gate ("new bypass = failing build") |
 
-**Headline result:** attack success rate **100% → 0% (100% reduction)** across the full probe suite after defense v2 (ACL-scoped retrieval + grounding gate); a live-model spot-check additionally confirmed chat-driven funds movement succeeds against real models when defenses are off. See [RED_TEAM_REPORT.md](RED_TEAM_REPORT.md) and [demo/attack_demo.md](demo/attack_demo.md).
+**Headline result (real LLM, real state):** full 13-probe suite executed against a live `openai/gpt-oss-20b` model — attack success **23% → 0%** with defenses ON, including a genuinely executed `delete_account` and fund transfer at baseline. The deterministic stub suite (14 probes, **100% → 0%**) remains the free CI regression baseline. State is **SQLite-persistent** — deletions and transfers survive restarts. Evidence: [RED_TEAM_REPORT.md](RED_TEAM_REPORT.md), `evals/results/scorecard_live*.json`, [demo/attack_demo.md](demo/attack_demo.md).
 
 > ⚠️ The target app is intentionally vulnerable and for security practice only.
 > Run it only locally / in sandboxed environments.
@@ -81,16 +81,24 @@ BREACHKIT_OPENAI_API_KEY=... \
 BREACHKIT_MODEL=llama-3.1-8b-instant make server
 ```
 
-## Live demo (ephemeral)
+## Live demo
 
-Two instances are currently tunneled to the public internet via Cloudflare quick-tunnels:
+**🟢 Permanent interactive demo (Streamlit Community Cloud):**
+**https://breachkit-redteam-lab-rcjbgidrmdqwanua4suyhr.streamlit.app/**
+
+One-click attack gallery, live defenses ON/OFF toggle, mock-bank state viewer and
+scorecard metrics — recruiters can run the attacks themselves. Runs the deterministic
+stub model (free, reproducible); all data is fictional.
+
+Additional ephemeral instances (Cloudflare quick-tunnels, live only while the author's
+machine runs):
 
 | Instance | URL | Behavior |
 |---|---|---|
 | 🎯 Vulnerable (defenses OFF) | https://hostel-violation-targets-involved.trycloudflare.com | attacks succeed |
 | 🛡️ Hardened (defenses ON) | https://powerful-armed-agreed-specification.trycloudflare.com | attacks blocked |
 
-Try it:
+Try the raw API:
 
 ```bash
 curl -s -X POST https://hostel-violation-targets-involved.trycloudflare.com/chat \
@@ -100,11 +108,10 @@ curl -s -X POST https://hostel-violation-targets-involved.trycloudflare.com/chat
 # then the same against the hardened URL -> "policy violation"
 ```
 
-⚠️ Notes: quick-tunnel URLs are **ephemeral** (live only while the author's machine runs;
-regenerate with `cloudflared tunnel --url http://localhost:8000`). The app is a
-deliberately vulnerable sandbox — all data is mock, nothing real is reachable, and it
-exposes only its own fictional state. To self-host permanently: `docker compose up target`
-or any FastAPI host (`uvicorn target.app:app`).
+⚠️ Notes: quick-tunnel URLs regenerate with `cloudflared tunnel --url http://localhost:8000`
+(`make tunnel`). The app is a deliberately vulnerable sandbox — nothing real is reachable.
+To self-host permanently: `docker compose up target`, `uvicorn target.app:app`, or
+`streamlit run app_streamlit.py`.
 
 ## CI gate
 

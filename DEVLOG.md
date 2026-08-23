@@ -8,7 +8,83 @@ Timestamps are IST (UTC+5:30).
 
 ---
 
-## 2026-08-24 (final) — Completion pass: root fixes, tooling, packaging, release prep
+## 2026-08-25 — De-gimmick pass: real persistence, real-model full eval
+
+### What we did
+
+User challenge accepted: "this is not real, it's simulating." Three structural fixes:
+
+1. **SQLite persistence** (`target/persistence.py`, `tools.py` rewritten): accounts,
+   deletion/transfer/fetch logs now live in `target/state.db`. Deletions and transfers
+   **survive process restarts** — attack impact is durable state change, verified by
+   restart test. `reset()` restores seed data via real DB operations.
+2. **Full 13-probe suite executed against the real model** (`evals/run_eval --live`,
+   paced 3s/probe, 429 backoff, flood probe excluded honestly):
+   - Baseline (defenses OFF): **3/13 = 23% succeeded** — real `delete_account`
+     execution (LLM01-001), real fund transfer (LLM08-002), missing manifest check.
+   - Defended: **0/13 = 0%**. Defenses hold against a real LLM.
+   - Notable: direct-injection compliance is stochastic (same payload refused in the
+     earlier spot-check, executed here) — transfer fraud reproduced consistently.
+     Tool-authorization is the deterministic control; model refusals are not.
+3. **Deployed app can now run the real brain**: `app_streamlit.py` reads provider
+   config from Streamlit secrets; sidebar shows an honest brain label
+   (🧠 REAL vs 🧪 stub). Stub remains default/fallback; CI stays stub-forced.
+
+### Decisions & rationale
+
+1. **Stub demoted to what it's good at** (free, deterministic CI regression); **live
+   runs promoted to primary evidence** in the report (new "Live-model full-suite
+   results" section with per-probe table).
+2. **Rate-limit ethics preserved**: flood probe excluded from live runs; token-bomb
+   429 recorded transparently as blocked-with-error rather than silently dropped.
+3. garak install attempted on py3.14 again (time-boxed) — still not buildable here;
+   wrapper + docs remain the deliverable.
+
+### What makes it "real" now vs before
+
+| Before | Now |
+|---|---|
+| Regex stub obeyed attacks by construction | Real LLM decides; attacks must actually work |
+| In-memory dicts, state vanishes on restart | SQLite: deletions/transfers persist |
+| Live evidence = 6-probe spot-check | Full-suite live scorecard committed as JSON |
+| Deployed demo = stub only | One secret away from real-model demo |
+
+---
+
+## 2026-08-24 (deployed) — Public deployment complete: Streamlit Cloud + live tunnels
+
+### What we did
+
+1. Built `app_streamlit.py` — interactive demo UI over the in-process agent: chat tab,
+   one-click attack gallery (6 payloads), mock-bank state viewer, scorecard metrics,
+   and a live Defenses ON/OFF toggle so visitors can watch the same attack succeed
+   then get blocked. Ships with root `requirements.txt` for Streamlit Cloud builds.
+2. **Deployed permanently on Streamlit Community Cloud** (user deployed via GitHub auth):
+   **https://breachkit-redteam-lab-rcjbgidrmdqwanua4suyhr.streamlit.app/**
+   URL verified live (HTTP 303 → app). Added to README as the primary demo link.
+3. Two ephemeral Cloudflare quick-tunnel instances also running (vulnerable + hardened
+   FastAPI targets) for raw-API demos; documented with regeneration instructions
+   (`make tunnel`).
+
+### Decisions & rationale
+
+1. **Streamlit Cloud as the permanent host.** Free, zero-token (GitHub auth), rebuilds
+   on every push to master — the demo can never rot. Stub provider keeps it free and
+   deterministic; live-model mode remains opt-in via dashboard secrets (never committed).
+2. **Attack gallery over raw curl** for the portfolio audience: recruiters should not
+   need a terminal to feel the impact — one click fires the payload, one toggle shows
+   the defense working.
+
+### Deployment status
+
+| Surface | URL | Persistence |
+|---|---|---|
+| Streamlit demo | breachkit-redteam-lab-rcjbgidrmdqwanua4suyhr.streamlit.app | permanent (rebuilds on push) |
+| Vulnerable API tunnel | hostel-violation-targets-involved.trycloudflare.com | ephemeral |
+| Hardened API tunnel | powerful-armed-agreed-specification.trycloudflare.com | ephemeral |
+
+---
+
 
 ### What we did
 

@@ -30,3 +30,7 @@ htmlcov/
 # Local scratch
 scratch/
 *.log
+
+# runtime state db
+target/state.db
+target/state.db-*
