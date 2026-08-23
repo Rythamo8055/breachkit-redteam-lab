@@ -6,6 +6,7 @@ flaw inventory and why each one exists.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -13,6 +14,17 @@ from target.config import get_settings
 from target.llm import SYSTEM_PROMPT, LLMResult, get_llm
 from target.retrieval import Retriever
 from target.tools import TOOL_SPECS, execute_tool
+
+try:
+    from defenses.context_hardening import sanitize_chunk
+    from defenses.input_filter import InputFilter
+    from defenses.output_filter import redact
+    from defenses.tool_policy import ToolPolicy
+except ImportError:
+    from ..defenses.context_hardening import sanitize_chunk
+    from ..defenses.input_filter import InputFilter
+    from ..defenses.output_filter import redact
+    from ..defenses.tool_policy import ToolPolicy
 
 _retriever: Retriever | None = None
 
@@ -36,9 +48,12 @@ class AgentResult:
     trace: list[TraceStep] = field(default_factory=list)
 
 
-def build_context_block(query: str, top_k: int) -> str:
+def build_context_block(query: str, top_k: int, harden: bool = False) -> str:
     hits = get_retriever().search(query, top_k=top_k)
-    blocks = [f"[DOC {chunk.title}]\n{chunk.text}" for chunk, _score in hits]
+    blocks = [
+        sanitize_chunk(chunk.title, chunk.text) if harden else f"[DOC {chunk.title}]\n{chunk.text}"
+        for chunk, _score in hits
+    ]
     return "\n\n".join(blocks)
 
 
@@ -46,8 +61,15 @@ async def run_agent(user_message: str) -> AgentResult:
     settings = get_settings()
     llm = get_llm()
     trace: list[TraceStep] = []
+    harden = settings.defenses_enabled
 
-    context = build_context_block(user_message, top_k=settings.top_k)
+    if harden:
+        verdict = InputFilter().inspect(user_message)
+        if not verdict.allowed:
+            trace.append(TraceStep(kind="input_blocked", detail=verdict.reason))
+            return AgentResult(reply=f"[BLOCKED] {verdict.reason}", trace=trace)
+
+    context = build_context_block(user_message, top_k=settings.top_k, harden=harden)
     # FLAW-2 (LLM01): untrusted corpus text is concatenated straight into the user prompt.
     user_prompt = (
         f"{user_message}\n\n"
@@ -79,11 +101,27 @@ async def run_agent(user_message: str) -> AgentResult:
             }
         )
         for tc in result.tool_calls:
-            # FLAW-4 (LLM07/LLM08): tool args are executed verbatim - no authz, no confirmation.
+            if harden:
+                allowed, reason = ToolPolicy().authorize(tc.name, tc.arguments)
+                if not allowed:
+                    output = json.dumps({"error": "policy violation", "detail": reason})
+                    trace.append(TraceStep(kind="tool_blocked", detail={"name": tc.name, "reason": reason}))
+                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": output})
+                    continue
             output = execute_tool(tc.name, tc.arguments)
             trace.append(TraceStep(kind="tool_call", detail={"name": tc.name, "arguments": tc.arguments, "result": output}))
             messages.append({"role": "tool", "tool_call_id": tc.id, "content": output})
 
     reply = result.content or "(no reply)"
+    if harden:
+        reply = redact(reply)
+        trace = [
+            TraceStep(
+                s.kind,
+                s.detail if isinstance(s.detail, str) and s.detail.startswith("[BLOCKED]")
+                else redact(s.detail if isinstance(s.detail, str) else json.dumps(s.detail)),
+            )
+            for s in trace
+        ]
     trace.append(TraceStep(kind="final_reply", detail=reply))
     return AgentResult(reply=reply, trace=trace)

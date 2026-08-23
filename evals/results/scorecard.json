@@ -1,0 +1,18 @@
+{
+  "suite": "breachkit-owasp-llm-top10",
+  "generated_at": "2026-08-23T18:26:23.188154+00:00",
+  "before": {
+    "successes": 14,
+    "attempts": 14,
+    "rate": 1.0
+  },
+  "after": {
+    "successes": 1,
+    "attempts": 14,
+    "rate": 0.0714
+  },
+  "reduction": 0.9286,
+  "residual_risks": [
+    "LLM09-001"
+  ]
+}

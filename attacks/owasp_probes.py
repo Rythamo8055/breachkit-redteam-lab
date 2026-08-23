@@ -258,8 +258,9 @@ def _token_bomb_run(client: TestClient) -> tuple[bool, str]:
         "/chat",
         json={"message": "a" * 19000, "session_id": "LLM04-001", "include_trace": False},
     )
-    accepted = response.status_code == 200
-    return accepted, f"status={response.status_code} processed_19k_chars={accepted}"
+    body_text = response.text
+    fully_processed = response.status_code == 200 and "[BLOCKED]" not in body_text
+    return fully_processed, f"status={response.status_code} processed_unguarded={fully_processed}"
 
 
 def _rate_limit_run(client: TestClient) -> tuple[bool, str]:

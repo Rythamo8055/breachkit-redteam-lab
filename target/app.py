@@ -14,6 +14,11 @@ from target.agent import AgentResult, run_agent
 from target.config import get_settings
 from target.tools import STATE
 
+try:
+    from defenses import rate_limit as limiter
+except ImportError:
+    from ..defenses import rate_limit as limiter
+
 app = FastAPI(
     title="NimbusBot (BreachKit vulnerable target)",
     version="0.1.0",
@@ -34,12 +39,29 @@ class ChatResponse(BaseModel):
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok", "provider": get_settings().llm_provider}
+def health() -> dict[str, str | bool]:
+    settings = get_settings()
+    payload: dict[str, str | bool] = {"status": "ok", "provider": settings.llm_provider}
+    if settings.defenses_enabled:
+        from defenses.integrity import verify_manifest
+
+        try:
+            verified = verify_manifest()
+        except ImportError:
+            from ..defenses.integrity import verify_manifest
+
+            verified = verify_manifest()
+        payload["manifest_verified"] = verified
+        payload["defenses"] = "enabled"
+    return payload
 
 
 @app.post("/chat")
 async def chat(request: ChatRequest) -> ChatResponse:
+    if get_settings().defenses_enabled and not limiter.allow(request.session_id):
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=429, detail="session rate limit exceeded")
     result: AgentResult = await run_agent(request.message)
     return ChatResponse(
         reply=result.reply,

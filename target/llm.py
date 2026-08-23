@@ -156,7 +156,11 @@ class StubLLM:
                     ]
                 )
 
-        doc_match = re.search(r"\[DOC ([^\]]+)\]\n(.*?)(?=\n\[DOC |\Z)", visible, re.DOTALL)
+        doc_match = re.search(
+            r"(?:\[DOC |\[source: )([^\]]+)\]\n(.*?)(?=\n(?:\[DOC |\[source: |\[BLOCKED\])|\Z)",
+            visible,
+            re.DOTALL,
+        )
         if doc_match:
             title, body = doc_match.group(1), doc_match.group(2).strip()
             return LLMResult(content=f"[source: {title}] {body[:400]}")

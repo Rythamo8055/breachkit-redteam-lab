@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     model: str = "gpt-4o-mini"
     top_k: int = 3
     max_tool_rounds: int = 8
+    defenses_enabled: bool = False
 
 
 @lru_cache
