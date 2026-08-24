@@ -8,6 +8,68 @@ Timestamps are IST (UTC+5:30).
 
 ---
 
+## 2026-08-25 (later) — Promotion kit: portfolio & resume positioning
+
+### What we did
+
+Packaged the completed lab for career use. Canonical copy lives here so resume/LinkedIn
+stay consistent with the repo's real numbers (live model: 23% → 0%; stub CI suite:
+100% → 0%).
+
+### Resume bullets (detailed)
+
+```text
+BreachKit — AI Red Team & Guardrails Lab | Python, FastAPI, SQLite, Groq LLM, GitHub Actions
+• Red-teamed a production-pattern RAG banking agent with 14 behavioral probes mapped to the
+  OWASP LLM Top 10; attacks included prompt injection, secret exfiltration, and chat-driven
+  fraudulent fund transfers verified against a live LLM (gpt-oss-20b)
+• Engineered a defense layer (ACL-scoped retrieval, grounding checks, tool-authorization
+  policy, output redaction, rate limiting) cutting attack success from 23% → 0% on a real
+  model and 100% → 0% on the deterministic suite
+• Built an adversarial regression gate in CI — reintroducing any known bypass fails the
+  build; all metrics machine-generated from committed JSON scorecards
+• Deployed a public interactive demo (Streamlit) where anyone can execute the attacks live
+  github.com/Rythamo8055/breachkit-redteam-lab
+```
+
+### Resume bullets (compact)
+
+```text
+BreachKit: Red-teamed an LLM RAG agent across 9 OWASP LLM categories with a live model
+(23%→0% attack success after guardrails); built CI adversarial regression gating + public
+interactive demo
+```
+
+### LinkedIn post draft
+
+```markdown
+Most AI portfolios show chatbots. Mine shows a break-in.
+
+I built BreachKit — an AI red-team lab where I:
+→ built a deliberately vulnerable RAG banking agent
+→ attacked it with 14 probes mapped to the OWASP LLM Top 10
+   (prompt injection, secret exfil, chat-driven ₹50k fraud — verified on a REAL LLM)
+→ wrote a professional findings report with severity scores
+→ closed every hole with guardrails: 23% → 0% attack success
+→ made the regression suite a CI gate: new bypass = failed build
+
+Live demo where you can attack it yourself: https://breachkit-redteam-lab-rcjbgidrmdqwanua4suyhr.streamlit.app/
+Full report: https://github.com/Rythamo8055/breachkit-redteam-lab
+
+Takeaway: model refusals are stochastic — tool authorization is what actually holds.
+#AISecurity #LLM #RedTeam #OWASP
+```
+
+### Positioning strategy
+
+- Anchor specialization: **"AI application security — red-teaming, guardrails,
+  eval-gated CI"**; RAG/agentic projects become supporting evidence, not competitors.
+- GitHub: pin `breachkit-redteam-lab`; profile README section links the live demo.
+- Every claim traces to a committed artifact (`scorecard_live*.json`, report, CI runs) —
+  safe under interview probing.
+
+---
+
 ## 2026-08-25 — De-gimmick pass: real persistence, real-model full eval
 
 ### What we did
